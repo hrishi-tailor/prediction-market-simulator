@@ -1,0 +1,15 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+BenchmarkDotNet.Artifacts/
+TestResults/
+# Raw simulation output is large and reproducible from the seeds; summaries are committed.
+results/**/markets.csv
+results/**/events.csv
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
