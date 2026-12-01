@@ -1,0 +1,62 @@
+{
+  "source": "hrishi-tailor/prediction-market-calibration, tag v1.2.0, site/data/results.json (Kalshi rows). Volume terciles are at the 1-day horizon.",
+  "horizon": {
+    "30d": {
+      "n": 5352,
+      "events": 2763,
+      "b": 1.02284,
+      "b_low": 0.95582,
+      "b_high": 1.08987
+    },
+    "7d": {
+      "n": 9834,
+      "events": 4823,
+      "b": 1.09486,
+      "b_low": 1.04759,
+      "b_high": 1.14212
+    },
+    "1d": {
+      "n": 13951,
+      "events": 7514,
+      "b": 1.11016,
+      "b_low": 1.0685,
+      "b_high": 1.15183
+    },
+    "1h": {
+      "n": 15088,
+      "events": 8400,
+      "b": 1.22012,
+      "b_low": 1.16892,
+      "b_high": 1.27131
+    }
+  },
+  "volume_tercile_1d": {
+    "Low": {
+      "n": 4813,
+      "events": 3375,
+      "b": 1.17994,
+      "b_low": 1.10365,
+      "b_high": 1.25622
+    },
+    "Mid": {
+      "n": 4648,
+      "events": 3324,
+      "b": 1.1328,
+      "b_low": 1.05816,
+      "b_high": 1.20744
+    },
+    "High": {
+      "n": 4490,
+      "events": 2960,
+      "b": 1.02222,
+      "b_low": 0.95584,
+      "b_high": 1.08859
+    }
+  },
+  "mid_5_95_1d": {
+    "n": null,
+    "b": 1.07743,
+    "b_low": 1.01962,
+    "b_high": 1.13524
+  }
+}
