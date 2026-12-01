@@ -1,0 +1,28 @@
+[project]
+name = "simcal"
+version = "0.1.0"
+description = "Calibration analysis of simulated prediction markets, using the calibration study's own code."
+requires-python = ">=3.12"
+dependencies = [
+    # The calibration study itself, pinned to a release: its calibration regression, logit,
+    # volume terciles and fee are imported, not rewritten.
+    "pmcal @ git+https://github.com/hrishi-tailor/prediction-market-calibration@v1.2.0",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "matplotlib>=3.8",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
