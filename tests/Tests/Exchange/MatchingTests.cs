@@ -91,6 +91,8 @@ public class MatchingTests
         Assert.Equal(new[] { 3, 5, 1 }, fills.Select(f => f.Quantity));
         Assert.Equal(Cents(43), engine.Book.BestAsk);
         Assert.Equal(1, engine.Book.QuantityAt(Side.Sell, Cents(43)));
+        Assert.Equal(Cents(43), engine.LastTradePrice);
+        Assert.Equal(9, engine.Volume);
     }
 
     [Fact]
