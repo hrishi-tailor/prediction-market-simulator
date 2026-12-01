@@ -161,3 +161,94 @@ item and returns it.
   the cached best prices and level totals match the orders actually resting. It also asserts
   that the random flow really produced fills, rejects and self-trades, so the test can't pass
   by accident.
+
+## Agents (`src/Agents`)
+
+### The base class and inheritance
+
+`Agent` is an **abstract class**: it holds what every trader has (an id and an activity
+probability) and declares `abstract void Act(...)` with no body. You can't create a plain
+`Agent`; each concrete agent (`InformedTrader`, `NoiseTrader`, `MarketMaker`) inherits from it
+with `: Agent` and must `override` `Act`. The simulation keeps a `List<Agent>` and calls
+`agent.Act(...)` without caring which kind it is. That's *polymorphism*: the right `Act` runs
+for each object.
+
+A constructor like `public NoiseTrader(...) : base(id, activity)` passes the shared
+arguments up to `Agent`'s constructor.
+
+### What agents can touch: `MarketAccess`
+
+Agents never receive the `MatchingEngine`. Each gets a `MarketAccess` bound to its own id,
+which exposes best bid/ask, last trade, its own position, and methods to place or cancel
+*its own* orders. It also rounds prices onto the tick grid (`FloorToTick`/`CeilingToTick`).
+This is *encapsulation*: a strategy bug can't move someone else's cash or peek at the true
+probability.
+
+### The three strategies
+
+- **InformedTrader**: at the start of a market it receives one private signal,
+  `sigmoid(logit(p) + σ·Z)` with Z standard normal, so the error is symmetric in log-odds
+  (the same scale the calibration regression uses). On a turn it cancels what it had
+  resting, then finds the highest price where *value − price − fee ≥ threshold* and buys if
+  the best ask is at or below it (or the mirror image for selling). A position limit caps
+  its risk. Without one, traders with different signals trade with each other forever
+  (see `experiments/PARAMETERS.md`).
+- **NoiseTrader**: a market order of random size. Ordinary ones buy or sell 50/50.
+  Longshot-preferring ones buy the cheap side (price under 50¢) with probability 0.75.
+  Buying No is a *sell* on the Yes book.
+- **MarketMaker**: keeps a reference price, an exponential moving average of the last trade
+  price (`reference += weight × (last − reference)`) starting at 50¢. It quotes around
+  `reference − skew × inventory`, with half-spread `base + widen × |inventory|`. When long it
+  quotes lower (to sell), and when holding more risk it quotes wider. It stops quoting the
+  side that would breach its inventory limit.
+
+### C# features
+
+- `Probability.StandardNormal` uses the **Box–Muller transform**, because `System.Random`
+  only gives uniform numbers.
+- `is int bid && ... is int ask` is a **type pattern** that tests a nullable `int?` for a value
+  and unwraps it into a new variable in one step.
+- `MarketMakerSettings` is a **positional record** used as a bundle of settings.
+- **Pattern combinators**: `Noise.LongshotShare is < 0 or > 1` reads as it sounds.
+
+## Simulation (`src/Simulation`)
+
+### One market (`MarketRunner.cs`)
+
+1. **Seed**: `SeedDerivation.ForMarket(configSeed, marketId)` mixes the two numbers with
+   SplitMix64 into the seed for this market's own `System.Random`. Neighbouring markets get
+   unrelated seeds, and any market can be rerun alone.
+2. **Nature moves first**: p ~ Uniform(min, max), and the outcome is Yes with probability p.
+   Both are drawn at the start, before any agent exists. Agents never see either; informed
+   traders only see their noisy signal.
+3. **Agents and accounts** are created.
+4. **Steps**: each step, every agent gets a turn with its own probability (a coin flip with
+   `rng.NextDouble() < activity`). The agents with turns are shuffled (`Random.Shuffle`, new
+   in .NET 8), so no agent always goes first.
+5. **Horizons**: at fixed numbers of steps before close, the best bid and ask are recorded.
+6. **Close**: the runner checks that contracts net to zero, then resolves the market. It then
+   checks that cash plus fees equals the starting total, *exactly*, and throws an exception
+   otherwise. So every simulated market is also a conservation test.
+
+### Many markets (`ExperimentRunner.cs`)
+
+`Parallel.For` runs markets on all CPU cores. That's safe because markets share nothing.
+Each market writes only to its own slot `results[marketId]`, and files are written
+afterwards in market order, so the output is byte-for-byte identical whether one thread or
+eight ran it (a test checks this). `run.json` records the config, git commit, .NET version,
+runtime, rejected orders by reason, and one SHA-256 over all markets' event-log hashes.
+
+### Configuration (`SimulationConfig.cs`)
+
+Each experiment is a JSON file in `experiments/`, read with **System.Text.Json** into
+records. `required` properties make a missing field an error, and
+`UnmappedMemberHandling.Disallow` makes a misspelled field an error too, so a typo can't
+silently fall back to a default. `config with { Markets = 50 }` is a **`with` expression**: a
+copy of a record with one property changed (used by `--markets` for quick runs).
+
+### Reproducibility
+
+The same config file and seed always give the same `markets.csv` and the same event hash,
+on any number of threads. One caveat: `System.Random(seed)` is guaranteed stable within a
+.NET version, so `global.json` pins the SDK. A future .NET could in principle change the
+sequence.
