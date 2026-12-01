@@ -33,6 +33,12 @@ public sealed class MatchingEngine
     /// <summary>Fees collected so far, in cents. Counted in the cash conservation check.</summary>
     public decimal FeesCollected { get; private set; }
 
+    /// <summary>Price of the most recent trade, or null before the first one.</summary>
+    public int? LastTradePrice { get; private set; }
+
+    /// <summary>Contracts traded so far.</summary>
+    public long Volume { get; private set; }
+
     /// <summary>The simulation clock. Copied into every event.</summary>
     public long Step { get; set; }
 
@@ -237,6 +243,8 @@ public sealed class MatchingEngine
         makerAccount.Cash += direction * cost;
         makerAccount.Position -= direction * quantity;
         FeesCollected += fee;
+        LastTradePrice = price;
+        Volume += quantity;
 
         taker.Remaining -= quantity;
         RemoveOpenExposure(makerAccount, maker.Side, maker.Price, quantity);
