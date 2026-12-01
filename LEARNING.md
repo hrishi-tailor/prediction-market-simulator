@@ -252,3 +252,31 @@ The same config file and seed always give the same `markets.csv` and the same ev
 on any number of threads. One caveat: `System.Random(seed)` is guaranteed stable within a
 .NET version, so `global.json` pins the SDK. A future .NET could in principle change the
 sequence.
+
+## Analysis (`analysis/`, Python)
+
+The analysis is Python because the calibration study is Python, and the point is to fit
+*exactly* the same regression to simulated and real markets.
+
+- `pyproject.toml` installs the study's package, `pmcal`, straight from GitHub at tag
+  `v1.2.0`. `analyze.py` imports `pmcal.models.calibration_fit` (the logistic regression with
+  event-clustered standard errors), `models.volume_terciles`, `models.slopes_by` and
+  `pmcal.dataset.MAX_SPREAD`. Nothing is copied, so a simulated slope and a real slope are
+  computed by the same lines of code.
+- **Same measurement as the study**: the price is the bid/ask midpoint; observations with a
+  missing side or a spread over 10¢ are dropped; there's a 5–95¢ refit at each horizon; and
+  terciles of lifetime volume are fitted at 1 day.
+- **One difference**: each simulated market is its own event, so clustering by event changes
+  nothing. Every market is independent.
+- `real_kalshi.json` holds the study's published Kalshi slopes, copied from its
+  `site/data/results.json` at `v1.2.0`, with the source recorded in the file.
+- `uv run python analyze.py ../results` writes `slopes_by_horizon.csv`,
+  `slopes_by_volume_tercile.csv` and `slopes.md` (tables next to the real numbers).
+
+Tests (`analysis/tests`):
+- `test_analysis.py`: on synthetic data generated with a known slope (0.8, 1.0, 1.3), the
+  fitted CI contains the true value; the spread filter keeps exactly the study's 10¢; terciles
+  split into thirds.
+- `test_sanity.py`: runs the simulator on `experiments/sanity.json` (perfectly informed
+  traders, no fees, 0.1¢ tick) and requires |b − 1| < 0.1 at every horizon. That tolerance was
+  fixed in the plan before the first run.
