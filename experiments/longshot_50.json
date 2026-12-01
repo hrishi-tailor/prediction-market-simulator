@@ -1,0 +1,50 @@
+{
+  "name": "longshot_50",
+  "description": "Baseline with 50% of noise traders preferring longshots.",
+  "seed": 1450,
+  "markets": 5000,
+  "steps": 14400,
+  "horizons": {
+    "30d": 7200,
+    "7d": 1680,
+    "1d": 240,
+    "1h": 10
+  },
+  "trueProbability": {
+    "min": 0.01,
+    "max": 0.99
+  },
+  "exchange": {
+    "tickSizeCents": 1,
+    "feesEnabled": true
+  },
+  "informed": {
+    "count": 10,
+    "signalNoise": 0.5,
+    "thresholdCents": 3,
+    "size": 10,
+    "maxPosition": 1000,
+    "activity": 0.2,
+    "cashCents": 100000
+  },
+  "noise": {
+    "count": 50,
+    "minSize": 1,
+    "maxSize": 5,
+    "activity": 0.1,
+    "longshotShare": 0.5,
+    "longshotLean": 0.75,
+    "cashCents": 100000
+  },
+  "makers": {
+    "count": 3,
+    "halfSpreadCents": 2,
+    "size": 10,
+    "skewCentsPerContract": 0.1,
+    "widenCentsPerContract": 0.05,
+    "inventoryLimit": 100,
+    "referenceWeight": 0.2,
+    "activity": 0.5,
+    "cashCents": 100000
+  }
+}
