@@ -49,8 +49,8 @@ underneath, so settings live in one place:
 - **Cash is `decimal`, in cents** (`Account.cs`). `double` is binary floating point and can't
   represent 0.1 exactly; `decimal` is base 10, so a fee of 1.12¢ really is 1.12. That lets the
   conservation tests demand *exact* equality of total cash before and after, so even a
-  one-ten-thousandth-of-a-cent leak would fail a test. `decimal` is slower than `double`; the
-  benchmarks measure what that costs in throughput.
+  one-ten-thousandth-of-a-cent leak would fail a test. `decimal` is slower than `double`, but
+  the engine still handles about 9 million operations a second (see Benchmarks below).
 - `const` (`Prices.Payout`, `KalshiFee.Rate`) is a compile-time constant; the `m` suffix
   (`0.07m`) makes a literal a `decimal` rather than a `double`.
 
@@ -280,3 +280,29 @@ Tests (`analysis/tests`):
 - `test_sanity.py`: runs the simulator on `experiments/sanity.json` (perfectly informed
   traders, no fees, 0.1¢ tick) and requires |b − 1| < 0.1 at every horizon. That tolerance was
   fixed in the plan before the first run.
+
+## Benchmarks (`benchmarks/Benchmarks`)
+
+**BenchmarkDotNet** is the standard .NET benchmarking library. A plain stopwatch loop is
+easy to get wrong. The JIT compiler optimises code while it runs, so the first runs are slow;
+the garbage collector pauses at random; and the compiler can delete work whose result is
+unused. BenchmarkDotNet runs warm-up iterations, repeats the measurement, reports the mean
+with an error bar and standard deviation, and counts memory allocated (`[MemoryDiagnoser]`).
+
+- `[Params(10, 100, 1_000)]` reruns the benchmark at each book depth.
+- `[GlobalSetup]` runs once: it generates the fixed-seed operation stream, so random-number
+  generation isn't timed.
+- `[IterationSetup]` builds a fresh book before each measured iteration, and is not timed.
+- `[Benchmark(OperationsPerInvoke = 2_000_000)]` tells BenchmarkDotNet the method does 2
+  million operations, so it reports time *per operation*.
+- The method returns a value so the compiler can't discard the work.
+
+**A mistake worth knowing about:** the first version used a fixed mix of limit orders,
+market orders and cancels. That mix added orders faster than it removed them, so every run
+grew to about 150,000 resting orders whatever the starting depth, and the "depth" parameter
+meant nothing. The fix is a maintenance rule: cancel when the book is above target, add a
+passive order when it's below. The cleanup step prints the final resting count (21, 201 and
+2,001) to prove it held.
+
+`readonly record struct Operation(...)` is a small value type. Structs are stored inline in
+the array rather than as separate heap objects, which suits a big array of tiny records.
