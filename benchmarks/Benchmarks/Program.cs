@@ -1,2 +1,5 @@
-// Entry point for the matching-engine benchmarks. Benchmarks arrive in milestone 6.
-Console.WriteLine("No benchmarks yet.");
+using BenchmarkDotNet.Running;
+using PredictionMarkets.Benchmarks;
+
+// Run in Release:  dotnet run -c Release --project benchmarks/Benchmarks
+BenchmarkRunner.Run<MatchingEngineBenchmarks>();
