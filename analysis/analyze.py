@@ -141,6 +141,31 @@ def reliability(df: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
+def price_tracking(df: pd.DataFrame) -> pd.DataFrame:
+    """How prices relate to the true probability (known only in simulation), at each horizon.
+
+    Per true-probability bucket: mean and standard deviation of the price, and the Yes rate.
+    Also the correlation of price with the true probability across all markets.
+    """
+    kept = usable(df)
+    buckets = pd.cut(kept["true_p"], [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0])
+    out = (
+        kept.groupby(["horizon", buckets], observed=True)
+        .agg(
+            n=("price", "size"),
+            mean_price=("price", "mean"),
+            sd_price=("price", "std"),
+            yes_rate=("outcome", "mean"),
+        )
+        .reset_index()
+        .rename(columns={"true_p": "true_p_bucket"})
+    )
+    corr = kept.groupby("horizon")[["price", "true_p"]].corr().xs("price", level=1)["true_p"]
+    out["corr_price_true_p"] = out["horizon"].map(corr)
+    out.insert(0, "config", df["config"].iloc[0])
+    return out
+
+
 def fmt(b: float, low: float, high: float) -> str:
     return f"{b:.2f} ({low:.2f}–{high:.2f})"
 
@@ -221,18 +246,22 @@ def main(results_dir: Path) -> None:
     paths = sorted(results_dir.glob("*/markets.csv"))
     if not paths:
         sys.exit(f"no */markets.csv under {results_dir}")
-    horizons, terciles, tables = [], [], []
+    horizons, terciles, tables, tracking = [], [], [], []
     for path in paths:
         df = load_markets(path)
         horizons.append(horizon_fits(df))
         terciles.append(tercile_fits(df))
         tables.append(reliability(df))
+        tracking.append(price_tracking(df))
         print(f"fitted {df['config'].iloc[0]}")
     h, t = pd.concat(horizons, ignore_index=True), pd.concat(terciles, ignore_index=True)
     h.to_csv(results_dir / "slopes_by_horizon.csv", index=False, float_format="%.5f")
     t.to_csv(results_dir / "slopes_by_volume_tercile.csv", index=False, float_format="%.5f")
     pd.concat(tables, ignore_index=True).to_csv(
         results_dir / "reliability.csv", index=False, float_format="%.5f"
+    )
+    pd.concat(tracking, ignore_index=True).to_csv(
+        results_dir / "price_tracking.csv", index=False, float_format="%.5f"
     )
     differences_from_baseline(h).to_csv(
         results_dir / "slope_changes_from_baseline.csv", index=False, float_format="%.5f"
