@@ -1,0 +1,59 @@
+{
+  "config": {
+    "name": "fees_off",
+    "description": "Baseline with no taker fees.",
+    "seed": 1301,
+    "markets": 5000,
+    "steps": 14400,
+    "horizons": {
+      "30d": 7200,
+      "7d": 1680,
+      "1d": 240,
+      "1h": 10
+    },
+    "trueProbability": {
+      "min": 0.01,
+      "max": 0.99
+    },
+    "exchange": {
+      "tickSizeCents": 1,
+      "feesEnabled": false
+    },
+    "informed": {
+      "count": 10,
+      "signalNoise": 0.5,
+      "thresholdCents": 3,
+      "size": 10,
+      "maxPosition": 1000,
+      "activity": 0.2,
+      "cashCents": 100000
+    },
+    "noise": {
+      "count": 50,
+      "minSize": 1,
+      "maxSize": 5,
+      "activity": 0.1,
+      "longshotShare": 0,
+      "longshotLean": 0.75,
+      "cashCents": 100000
+    },
+    "makers": {
+      "count": 3,
+      "halfSpreadCents": 2,
+      "size": 10,
+      "skewCentsPerContract": 0.1,
+      "widenCentsPerContract": 0.05,
+      "inventoryLimit": 100,
+      "referenceWeight": 0.2,
+      "activity": 0.5,
+      "cashCents": 100000
+    }
+  },
+  "gitCommit": "47b7779",
+  "dotnetVersion": "8.0.34",
+  "elapsedSeconds": 166,
+  "eventLogHash": "431b89ea17d3d879901b75a3ff1e999e772e4a8e31b0e1dfff0e374142f94992",
+  "events": 1144981163,
+  "volume": 1124113238,
+  "rejections": {}
+}
