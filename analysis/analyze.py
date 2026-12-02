@@ -19,8 +19,9 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
-from pmcal import models
+from pmcal import metrics, models
 from pmcal.dataset import MAX_SPREAD
 
 HERE = Path(__file__).parent
@@ -80,6 +81,66 @@ def tercile_fits(df: pd.DataFrame) -> pd.DataFrame:
     return out[["config", "volume_tercile", "events", *FIT_COLUMNS]]
 
 
+def differences_from_baseline(horizons: pd.DataFrame) -> pd.DataFrame:
+    """Each config's slope minus the baseline's, with a 95% CI.
+
+    Configurations use different seeds, so their estimates are independent and the standard
+    error of the difference is sqrt(se1^2 + se2^2), each se recovered from its 95% CI.
+    """
+    z = 1.959964
+    se = (horizons["b_high"] - horizons["b_low"]) / (2 * z)
+    h = horizons.assign(se=se).set_index(["config", "horizon"])
+    if "baseline" not in h.index.get_level_values("config"):
+        return pd.DataFrame()
+    base = h.loc["baseline"]
+    rows = []
+    for (config, horizon), row in h.iterrows():
+        if config == "baseline" or horizon not in base.index:
+            continue
+        diff = row["b"] - base.loc[horizon, "b"]
+        se_diff = float(np.hypot(row["se"], base.loc[horizon, "se"]))
+        rows.append(
+            {
+                "config": config,
+                "horizon": horizon,
+                "diff": diff,
+                "diff_low": diff - z * se_diff,
+                "diff_high": diff + z * se_diff,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def reliability(df: pd.DataFrame) -> pd.DataFrame:
+    """Realised Yes frequency by price bucket at each horizon (the study's buckets and function)."""
+    kept = usable(df)
+    frames = []
+    for horizon in HORIZONS:
+        g = kept[kept["horizon"] == horizon]
+        if g.empty:
+            continue
+        table = metrics.reliability_table(g)
+        table.insert(0, "horizon", horizon)
+        table.insert(0, "config", df["config"].iloc[0])
+        frames.append(
+            table[
+                [
+                    "config",
+                    "horizon",
+                    "bin_low",
+                    "bin_high",
+                    "n",
+                    "mean_price",
+                    "freq",
+                    "ci_low",
+                    "ci_high",
+                    "gap",
+                ]
+            ]
+        )
+    return pd.concat(frames, ignore_index=True)
+
+
 def fmt(b: float, low: float, high: float) -> str:
     return f"{b:.2f} ({low:.2f}–{high:.2f})"
 
@@ -136,6 +197,22 @@ def report(horizons: pd.DataFrame, terciles: pd.DataFrame, real: dict) -> str:
         cells = {str(row.volume_tercile): fmt(row.b, row.b_low, row.b_high) for row in g.itertuples()}
         lines.append(f"| {config} | " + " | ".join(cells.get(k, "–") for k in ("Low", "Mid", "High")) + " |")
 
+    diffs = differences_from_baseline(horizons)
+    if not diffs.empty:
+        lines += [
+            "",
+            "## Change in slope from the baseline (config − baseline, 95% CI)",
+            "",
+            "| Config | " + " | ".join(HORIZONS) + " |",
+            "|---|" + "---|" * len(HORIZONS),
+        ]
+        for config, g in diffs.groupby("config", sort=False):
+            cells = {
+                row.horizon: f"{row.diff:+.2f} ({row.diff_low:+.2f} to {row.diff_high:+.2f})"
+                for row in g.itertuples()
+            }
+            lines.append(f"| {config} | " + " | ".join(cells.get(h, "–") for h in HORIZONS) + " |")
+
     lines += ["", f"Real Kalshi numbers: {real['source']}", ""]
     return "\n".join(lines)
 
@@ -144,15 +221,22 @@ def main(results_dir: Path) -> None:
     paths = sorted(results_dir.glob("*/markets.csv"))
     if not paths:
         sys.exit(f"no */markets.csv under {results_dir}")
-    horizons, terciles = [], []
+    horizons, terciles, tables = [], [], []
     for path in paths:
         df = load_markets(path)
         horizons.append(horizon_fits(df))
         terciles.append(tercile_fits(df))
+        tables.append(reliability(df))
         print(f"fitted {df['config'].iloc[0]}")
     h, t = pd.concat(horizons, ignore_index=True), pd.concat(terciles, ignore_index=True)
     h.to_csv(results_dir / "slopes_by_horizon.csv", index=False, float_format="%.5f")
     t.to_csv(results_dir / "slopes_by_volume_tercile.csv", index=False, float_format="%.5f")
+    pd.concat(tables, ignore_index=True).to_csv(
+        results_dir / "reliability.csv", index=False, float_format="%.5f"
+    )
+    differences_from_baseline(h).to_csv(
+        results_dir / "slope_changes_from_baseline.csv", index=False, float_format="%.5f"
+    )
     real = json.loads((HERE / "real_kalshi.json").read_text())
     (results_dir / "slopes.md").write_text(report(h, t, real))
     print(f"wrote slopes to {results_dir}")
