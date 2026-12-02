@@ -106,8 +106,9 @@ and holds the book at the stated depth
 | 100 | 104.4 ns | ≈ 9.6 million operations/s |
 | 1,000 | 112.3 ns | ≈ 8.9 million operations/s |
 
-A full 5,000-market experiment, about 1.1 billion contracts traded, takes 1–2.5 minutes on
-the same machine, using all cores.
+A full 5,000-market experiment, 0.6–1.2 billion contracts traded, took between 66 and 298
+seconds on the same machine using all cores (each `run.json` records its time; timings varied
+with other load on the machine).
 
 ## Tests
 
